@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Demo account lookup",
+    "method": "POST",
+    "mock_endpoint": "https://mock.example.invalid/account-lookup",
+    "payload": {"request_id": "DEMO-LOOKUP-01", "account_id": "DEMO-ACCOUNT-01"}
+  },
+  {
+    "name": "Demo transfer status",
+    "method": "GET",
+    "mock_endpoint": "https://mock.example.invalid/transfers/DEMO-TRANSFER-01",
+    "payload": null
+  }
+]

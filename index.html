@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An interactive, fictional demo of how API test evidence becomes a readiness decision.">
+<title>API Readiness | Interactive portfolio demo</title>
+<style>
+  :root{color-scheme:light;--ink:#18283f;--sub:#496078;--line:#dce5ef;--blue:#174da1;--paper:#f2f6fb}
+  *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+  header{background:#102846;color:white;padding:3rem max(1.25rem,calc((100% - 64rem)/2))}
+  h1{margin:.3rem 0 .6rem;font-size:clamp(2rem,6vw,3.2rem);line-height:1.08;letter-spacing:-.04em}
+  header p{margin:0;max-width:43rem;color:#cfe2f9}.eyebrow{font-size:.77rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+  main{max-width:66.5rem;margin:auto;padding:1.5rem 1.25rem 3rem}h2,h3{margin:0 0 .45rem;line-height:1.2}p{margin:.45rem 0 1rem}
+  .panel,.metric{background:white;border:1px solid var(--line);border-radius:12px;padding:1.15rem}.controls{display:flex;flex-wrap:wrap;gap:.6rem;margin:.9rem 0}
+  button{font:inherit;font-weight:650;border:1px solid #a9bdd3;border-radius:8px;padding:.55rem .8rem;background:white;color:var(--ink);cursor:pointer}
+  button[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}button:focus-visible,summary:focus-visible{outline:3px solid #387cdf;outline-offset:3px}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;margin:1rem 0}.metric strong{display:block;font-size:1.75rem}.metric span,.muted{color:var(--sub)}
+  .badge{display:inline-block;font-size:.86rem;font-weight:800;border-radius:20px;padding:.2rem .6rem}.ready{background:#def3e6;color:#175438}.blocked,.failed{background:#fce4e3;color:#8b2328}
+  .evidence{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.8rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf3fa;border-radius:8px;padding:.8rem;font-size:.85rem}
+  details{border-top:1px solid var(--line);padding-top:.8rem;margin-top:.85rem}summary{cursor:pointer;font-weight:650}footer{margin-top:1rem;color:var(--sub);font-size:.9rem}
+  .imports{margin-bottom:1rem}.import-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}.upload{border:1px dashed #a9bdd3;border-radius:9px;padding:.85rem;min-width:0}
+  label{font-weight:700;display:block}input[type=file]{max-width:100%;margin:.4rem 0;font:inherit}select{font:inherit;border:1px solid #a9bdd3;border-radius:8px;padding:.45rem;margin:.25rem 0;width:min(100%,37rem);color:var(--ink);background:white}
+  a{color:var(--blue)}.error{color:#a12529}code{overflow-wrap:anywhere}.hint{font-size:.9rem}.endpoint{margin-top:.55rem}
+  @media(max-width:640px){.metrics{grid-template-columns:repeat(2,1fr)}.evidence,.import-grid{grid-template-columns:1fr}}
+</style>
+<header>
+  <div class="eyebrow">Portfolio demo · Browser simulation</div>
+  <h1>API Readiness Lab</h1>
+  <p>See how a failed API check becomes a clear readiness decision, with evidence and a suggested next action.</p>
+</header>
+<main>
+  <section class="panel imports" aria-labelledby="import-title">
+    <h2 id="import-title">Bring your API examples</h2>
+    <p class="muted">Try the fictional transfer example below, or load an API list and an optional Swagger document. Files are read in this tab and aren’t sent to a server.</p>
+    <div class="import-grid">
+      <div class="upload">
+        <label for="api-file">API list and sample payloads</label>
+        <input type="file" id="api-file" accept=".json,.csv,application/json,text/csv">
+        <div class="hint"><a href="./sample-apis.json" download>Sample JSON</a> · <a href="./sample-apis.csv" download>Sample CSV</a></div>
+        <p id="api-feedback" class="hint" role="status"></p>
+      </div>
+      <div class="upload">
+        <label for="swagger-file">Swagger / OpenAPI document</label>
+        <input type="file" id="swagger-file" accept=".json,application/json">
+        <div class="hint">Swagger 2.0 or OpenAPI 3.x in JSON. <a href="./sample-openapi.json" download>Sample OpenAPI</a></div>
+        <p id="swagger-feedback" class="hint" role="status"></p>
+      </div>
+    </div>
+    <label for="selected-api">API to explore</label>
+    <select id="selected-api"></select>
+    <button type="button" id="clear-imports">Clear imports</button>
+    <div class="endpoint muted"><code id="endpoint"></code></div>
+  </section>
+  <section class="panel" aria-labelledby="choose">
+    <h2 id="choose">Simulate API readiness</h2>
+    <p class="muted">Switch scenarios to see how a sample of 20 test cases changes the dashboard. Mock endpoints are shown for reference; this demo doesn’t call them or validate responses against Swagger.</p>
+    <div class="controls" aria-label="Scenario">
+      <button type="button" data-mode="healthy" aria-pressed="true">Healthy</button>
+      <button type="button" data-mode="environment" aria-pressed="false">Environment outage</button>
+      <button type="button" data-mode="bad_schema" aria-pressed="false">Missing response field</button>
+    </div>
+    <p id="outcome" role="status"></p>
+  </section>
+  <div class="metrics" aria-label="Case totals">
+    <div class="metric"><strong id="total"></strong><span>Test cases</span></div>
+    <div class="metric"><strong id="passed"></strong><span>Passed</span></div>
+    <div class="metric"><strong id="failed"></strong><span>Failed</span></div>
+    <div class="metric"><strong id="rejected"></strong><span>Expected rejections</span></div>
+  </div>
+  <section class="panel" aria-labelledby="api">
+    <h2 id="api"><span id="api-name"></span> <span id="readiness" class="badge"></span></h2>
+    <p id="action"></p>
+    <details open><summary>Case 01 · Sample request</summary>
+      <p id="issue"></p>
+      <div class="evidence"><div><h3>Request</h3><pre id="request"></pre></div><div><h3>Response</h3><pre id="response"></pre></div></div>
+    </details>
+    <details><summary>Case 18 · Illustrative invalid channel</summary>
+      <p>Expected HTTP 400 and business code VALIDATION_ERROR. The simulated response matches, so the case passes.</p>
+      <div class="evidence"><div><h3>Request</h3><pre id="negative-request"></pre></div><div><h3>Response</h3><pre id="negative-response"></pre></div></div>
+    </details>
+  </section>
+  <footer>All test counts and responses are simulated. Imported files are cleared when you reload or close the tab.</footer>
+</main>
+<script src="./imports.js"></script>
+<script>
+const scenarios = {
+  healthy: {http:200, code:'00', data:{transaction_id:'DEMO-TXN-01'}, issue:'', state:'Ready', action:'QA lead: proceed to functional testing.'},
+  environment: {http:503, code:'ENVIRONMENT', data:null, issue:'Expected HTTP 200 and code 00; received HTTP 503 and ENVIRONMENT.', state:'Blocked', action:'Tech lead: check environment availability and rerun the tests.'},
+  bad_schema: {http:200, code:'00', data:{}, issue:'HTTP status and business code match. The response is missing transaction_id.', state:'Failed', action:'Tech lead: investigate the response contract and retest the fix.'}
+};
+const example = {name:'Fictional transfer API',method:'POST',endpoint:'https://mock.example.invalid/transfers',payload:{request_id:'DEMO-01', channel:'MOBILE', amount:250000, currency:'INR'}};
+const negativeResponse = {http:400, code:'VALIDATION_ERROR', message:'Invalid channel', data:null};
+const byId = id => document.getElementById(id);
+const showJson = (id, object) => { byId(id).textContent = JSON.stringify(object, null, 2); };
+let uploads = {api:[],swagger:[]};
+let allApis = [example];
+let selectedMode = 'healthy';
+function render(mode) {
+  selectedMode = mode;
+  const s = scenarios[mode];
+  const api = allApis[Number(byId('selected-api').value)] || example;
+  const positivePassed = s.http === 200 && s.code === '00' && Boolean(s.data?.transaction_id);
+  const failed = positivePassed ? 0 : 16;
+  document.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+  byId('outcome').textContent = `${s.state}: ${20-failed} of 20 cases passed.`;
+  byId('readiness').textContent = s.state;
+  byId('readiness').className = `badge ${s.state.toLowerCase()}`;
+  byId('api-name').textContent = api.name;
+  byId('endpoint').textContent = `${api.method} ${api.endpoint}`;
+  byId('total').textContent = 20;
+  byId('passed').textContent = 20-failed;
+  byId('failed').textContent = failed;
+  byId('rejected').textContent = 4;
+  byId('action').textContent = s.action;
+  byId('issue').textContent = s.issue || 'Expected HTTP 200, code 00 and a transaction ID. All checks passed.';
+  if (api.payload === null) byId('request').textContent = 'No request example supplied.';
+  else showJson('request', api.payload);
+  showJson('response', {http:s.http, code:s.code, data:s.data});
+  showJson('negative-request', {...example.payload, request_id:'DEMO-18', channel:'INVALID'});
+  showJson('negative-response', negativeResponse);
+}
+function populateSelect(preferred = 0) {
+  allApis = [example, ...uploads.api, ...uploads.swagger];
+  const select = byId('selected-api');
+  select.replaceChildren(...allApis.map((api, index) => {
+    const option = document.createElement('option');
+    option.value = index;
+    const source = index === 0 ? 'Demo' : index <= uploads.api.length ? 'API list' : 'Swagger';
+    option.textContent = `${source} · ${api.method} · ${api.name}`;
+    return option;
+  }));
+  select.value = preferred;
+  render(selectedMode);
+}
+let uploadEpoch = {api:0,swagger:0};
+function bindUpload(source, inputId, parse) {
+  byId(inputId).addEventListener('change', async event => {
+    const file = event.currentTarget.files[0];
+    if (!file) return;
+    const epoch = ++uploadEpoch[source];
+    const feedback = byId(`${source}-feedback`);
+    feedback.classList.remove('error');
+    feedback.textContent = 'Reading file…';
+    try {
+      if (file.size > 5 * 1024 * 1024) throw Error('Choose a file smaller than 5 MB.');
+      const imported = parse(await file.text(), file.name);
+      if (epoch !== uploadEpoch[source]) return;
+      uploads[source] = imported;
+      populateSelect(source === 'api' ? 1 : 1 + uploads.api.length);
+      feedback.textContent = `Loaded ${imported.length} ${imported.length === 1 ? 'entry' : 'entries'} from ${file.name}.`;
+    } catch (error) {
+      if (epoch !== uploadEpoch[source]) return;
+      feedback.classList.add('error');
+      feedback.textContent = `Couldn’t import this file: ${error.message}`;
+    }
+  });
+}
+bindUpload('api','api-file',importApiList);
+bindUpload('swagger','swagger-file',importSwagger);
+byId('clear-imports').addEventListener('click', () => {
+  uploads = {api:[],swagger:[]};
+  for (const source of ['api','swagger']) {
+    uploadEpoch[source]++;
+    byId(`${source}-file`).value = '';
+    byId(`${source}-feedback`).textContent = '';
+  }
+  populateSelect();
+});
+byId('selected-api').addEventListener('change', () => render(selectedMode));
+document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => render(button.dataset.mode)));
+populateSelect();
+</script>
+</html>

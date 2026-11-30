@@ -1,0 +1,14 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "Fictional payments API", "version": "1.0.0"},
+  "servers": [{"url": "https://mock.example.invalid/v1"}],
+  "paths": {
+    "/transfers": {
+      "post": {
+        "summary": "Create a demo transfer",
+        "requestBody": {"content": {"application/json": {"example": {"request_id": "DEMO-01", "amount": 2500, "currency": "INR"}}}},
+        "responses": {"200": {"description": "Illustrative success"}}
+      }
+    }
+  }
+}

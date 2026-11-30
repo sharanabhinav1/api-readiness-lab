@@ -1,0 +1,3 @@
+name,method,mock_endpoint,payload_json
+Demo account lookup,POST,https://mock.example.invalid/account-lookup,"{""request_id"":""DEMO-LOOKUP-01"",""account_id"":""DEMO-ACCOUNT-01""}"
+Demo transfer status,GET,https://mock.example.invalid/transfers/DEMO-TRANSFER-01,
